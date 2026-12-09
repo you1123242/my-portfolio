@@ -146,20 +146,18 @@ export default function Home() {
             item.rotation = 0;
           }
 
+          // 壁では位置を戻さず、速度だけ跳ね返す（ドラッグで壁の外まで
+          // 持っていって離しても、瞬間移動せず慣性のまま跳ね返る）
           const maxOffsetX = Math.max(40, (window.innerWidth - containerWidth) / 2 + 20);
-          if (item.x < -maxOffsetX) {
-            item.x = -maxOffsetX;
+          if (item.x < -maxOffsetX && item.vx < 0) {
             item.vx = Math.abs(item.vx) * 0.85;
-          } else if (item.x > maxOffsetX) {
-            item.x = maxOffsetX;
+          } else if (item.x > maxOffsetX && item.vx > 0) {
             item.vx = -Math.abs(item.vx) * 0.85;
           }
 
-          if (item.y < -120) {
-            item.y = -120;
+          if (item.y < -120 && item.vy < 0) {
             item.vy = Math.abs(item.vy) * 0.85;
-          } else if (item.y > 260) {
-            item.y = 260;
+          } else if (item.y > 260 && item.vy > 0) {
             item.vy = -Math.abs(item.vy) * 0.85;
           }
         }
