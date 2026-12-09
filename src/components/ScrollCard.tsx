@@ -87,10 +87,10 @@ export default function ScrollCard({
           vy: Math.max(-25, Math.min(25, instantVy * 0.85)),
         }));
       } else if (dragMode === 'resize-bottom') {
-        const newHeight = Math.max(90, Math.min(450, startState.current.height + dyTotal));
+        const newHeight = Math.max(90, Math.min(560, startState.current.height + dyTotal));
         onUpdateState(id, (prev) => ({ ...prev, height: newHeight }));
       } else if (dragMode === 'resize-top') {
-        const newHeight = Math.max(90, Math.min(450, startState.current.height - dyTotal));
+        const newHeight = Math.max(90, Math.min(560, startState.current.height - dyTotal));
         const actualDelta = newHeight - startState.current.height;
         onUpdateState(id, (prev) => ({
           ...prev,

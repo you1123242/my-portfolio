@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import ScrollCard, { ScrollPhysicsState } from '@/components/ScrollCard';
 
 const PROJECTS = [
@@ -10,21 +11,27 @@ const PROJECTS = [
     title: "カレンダーアプリ",
     category: "JavaScript / HTML / CSS",
     desc: "直感的な操作で予定の登録・時間管理・一括コピー・URL共有までが行えるWebベースのカレンダーアプリケーション。",
-    date: "2026.11"
+    date: "2026.11",
+    image: "/works/calendar-app.svg",
+    alt: "予定の登録・一括コピー・URL共有ができるカレンダーアプリの画面"
   },
   {
     id: "tetris",
     title: "ブラウザテトリスゲーム",
     category: "JavaScript / Canvas",
     desc: "ホールド機能やドロップ予測、スコア計算機能を備えたWebベースのテトリスゲーム。",
-    date: "2026.09"
+    date: "2026.09",
+    image: "/works/tetris-game.svg",
+    alt: "HOLD・NEXT・スコア表示のあるブラウザテトリスゲームのプレイ画面"
   },
   {
     id: "portfolio",
     title: "ポートフォリオWebサイト",
     category: "Next.js / Tailwind CSS",
     desc: "Next.jsとCloudflare Pagesを活用した高速表示のポートフォリオサイト。",
-    date: "2026.10"
+    date: "2026.10",
+    image: "/works/portfolio-site.svg",
+    alt: "巻物風UIのポートフォリオサイトのトップ画面"
   }
 ];
 
@@ -37,7 +44,7 @@ const createInitialStates = (): Record<string, ScrollPhysicsState> => {
       y: 0,
       vx: (idx % 2 === 0 ? 1 : -1) * 0.25,
       vy: (idx === 1 ? -1 : 1) * 0.2,
-      height: 210,
+      height: 300,
       rotation: 0,
       vRot: (idx % 2 === 0 ? 1 : -1) * 0.02,
       isDragging: false,
@@ -265,9 +272,20 @@ export default function Home() {
               >
                 <Link
                   href={`/works/${project.id}`}
-                  className="group block"
+                  className="group flex flex-col sm:flex-row gap-5"
                   draggable={false}
                 >
+                  <div className="relative w-full sm:w-72 shrink-0 aspect-[8/5] overflow-hidden rounded-md border border-amber-900/20">
+                    <Image
+                      src={project.image}
+                      alt={project.alt}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 288px"
+                      className="object-cover"
+                      draggable={false}
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                     <span className="text-xs font-bold text-amber-900 bg-amber-100 px-3 py-1 rounded-full w-fit">
                       {project.category}
@@ -284,6 +302,7 @@ export default function Home() {
                   <p className="text-stone-700 leading-relaxed">
                     {project.desc}
                   </p>
+                  </div>
                 </Link>
               </ScrollCard>
             ))}

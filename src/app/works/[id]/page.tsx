@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 
 const worksData: Record<string, {
   title: string;
@@ -7,6 +8,8 @@ const worksData: Record<string, {
   desc: string;
   details: string[];
   techStack: string[];
+  image: string;
+  alt: string;
   demoUrl?: string;
   githubUrl?: string;
 }> = {
@@ -22,6 +25,8 @@ const worksData: Record<string, {
       "Base64エンコードによるワンクリックでのカレンダー共有URL生成機能"
     ],
     techStack: ["JavaScript (ES6+)", "HTML5", "CSS3", "Local Storage"],
+    image: "/works/calendar-app.svg",
+    alt: "予定の登録・一括コピー・URL共有ができるカレンダーアプリの画面",
     demoUrl: "https://you1123242.github.io/calender.js/",
     githubUrl: "https://github.com/you1123242/calender.js"
   },
@@ -36,6 +41,8 @@ const worksData: Record<string, {
       "ゴーストブロック（落下予測）表示およびHOLD機能の完全サポート"
     ],
     techStack: ["JavaScript (ES6+)", "HTML5 Canvas", "CSS3"],
+    image: "/works/tetris-game.svg",
+    alt: "HOLD・NEXT・スコア表示のあるブラウザテトリスゲームのプレイ画面",
     demoUrl: "https://you1123242.github.io/js-tetris/",
     githubUrl: "https://github.com/you1123242/js-tetris"
   },
@@ -50,6 +57,8 @@ const worksData: Record<string, {
       "GitHubとのCI/CD自動連携によるビルド・デプロイパイプラインの構築"
     ],
     techStack: ["Next.js", "Tailwind CSS", "TypeScript", "Cloudflare Pages"],
+    image: "/works/portfolio-site.svg",
+    alt: "巻物風UIのポートフォリオサイトのトップ画面",
     githubUrl: "https://github.com/you1123242/my-portfolio"
   }
 };
@@ -90,9 +99,20 @@ export default async function WorkDetailPage({ params }: { params: Promise<{ id:
           </div>
 
           <h1 className="text-3xl font-bold text-stone-800 mb-4">{work.title}</h1>
-          <p className="text-stone-700 text-lg leading-relaxed mb-8 border-b border-amber-900/20 pb-6">
+          <p className="text-stone-700 text-lg leading-relaxed mb-6">
             {work.desc}
           </p>
+
+          <div className="relative aspect-[8/5] overflow-hidden rounded-md border border-amber-900/20 mb-8">
+            <Image
+              src={work.image}
+              alt={work.alt}
+              fill
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="object-cover"
+              priority
+            />
+          </div>
 
           <section className="mb-8">
             <h2 className="text-xl font-bold text-stone-800 mb-4 border-l-4 border-amber-900 pl-3">
