@@ -108,9 +108,9 @@ export default function ScrollCard({
       onUpdateState(id, (prev) => ({
         ...prev,
         isDragging: false,
-        vx: isZeroGravity ? (isStopped ? (Math.random() - 0.5) * 0.4 : prev.vx) : 0,
-        vy: isZeroGravity ? (isStopped ? (Math.random() - 0.5) * 0.4 : prev.vy) : 0,
-        vRot: isZeroGravity ? (isStopped ? (Math.random() - 0.5) * 0.05 : prev.vx * 0.03) : 0,
+        vx: isZeroGravity && !isStopped ? prev.vx : 0,
+        vy: isZeroGravity && !isStopped ? prev.vy : 0,
+        vRot: isZeroGravity && !isStopped ? prev.vx * 0.03 : 0,
       }));
 
       setDragMode('none');

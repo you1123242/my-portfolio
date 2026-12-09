@@ -37,16 +37,16 @@ const PROJECTS = [
 
 const createInitialStates = (): Record<string, ScrollPhysicsState> => {
   const initial: Record<string, ScrollPhysicsState> = {};
-  PROJECTS.forEach((p, idx) => {
+  PROJECTS.forEach((p) => {
     initial[p.id] = {
       id: p.id,
       x: 0,
       y: 0,
-      vx: (idx % 2 === 0 ? 1 : -1) * 0.25,
-      vy: (idx === 1 ? -1 : 1) * 0.2,
+      vx: 0,
+      vy: 0,
       height: 300,
       rotation: 0,
-      vRot: (idx % 2 === 0 ? 1 : -1) * 0.02,
+      vRot: 0,
       isDragging: false,
     };
   });
@@ -54,7 +54,7 @@ const createInitialStates = (): Record<string, ScrollPhysicsState> => {
 };
 
 export default function Home() {
-  const [isZeroGravity, setIsZeroGravity] = useState<boolean>(true);
+  const [isZeroGravity, setIsZeroGravity] = useState<boolean>(false);
   const [physics, setPhysics] = useState<Record<string, ScrollPhysicsState>>(createInitialStates);
   const physicsRef = useRef(physics);
   physicsRef.current = physics;
@@ -94,7 +94,7 @@ export default function Home() {
           return resetState;
         });
       } else {
-        // 無重力モードを再開するときは微弱な漂流速度を与える
+        // 無重力モードを再開しても勝手には動かない（ドラッグと慣性でのみ動く）
         setPhysics((curr) => {
           const floatState: Record<string, ScrollPhysicsState> = {};
           PROJECTS.forEach((p, idx) => {
@@ -102,7 +102,7 @@ export default function Home() {
               ...curr[p.id],
               vx: (idx % 2 === 0 ? 1 : -1) * 0.25,
               vy: (idx === 1 ? -1 : 1) * 0.2,
-              vRot: (idx % 2 === 0 ? 1 : -1) * 0.02,
+              vRot: 0,
             };
           });
           return floatState;
@@ -131,13 +131,19 @@ export default function Home() {
           item.y += item.vy;
           item.rotation += item.vRot;
 
-          const speed = Math.hypot(item.vx, item.vy);
-          if (speed > 0.35) {
-            item.vx *= 0.985;
-            item.vy *= 0.985;
+          // 摩擦で慣性は徐々に弱まり、やがて完全に止まる
+          item.vx *= 0.98;
+          item.vy *= 0.98;
+          if (Math.hypot(item.vx, item.vy) < 0.05) {
+            item.vx = 0;
+            item.vy = 0;
           }
           item.vRot *= 0.98;
           item.vRot -= item.rotation * 0.0015;
+          if (Math.abs(item.vRot) < 0.001 && Math.abs(item.rotation) < 0.01) {
+            item.vRot = 0;
+            item.rotation = 0;
+          }
 
           const maxOffsetX = Math.max(40, (window.innerWidth - containerWidth) / 2 + 20);
           if (item.x < -maxOffsetX) {
