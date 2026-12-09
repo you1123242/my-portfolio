@@ -34,6 +34,7 @@ export default function ScrollCard({
   const startPointer = useRef({ x: 0, y: 0 });
   const startState = useRef({ x: 0, y: 0, height: 210 });
   const hasDragged = useRef(false);
+  const samples = useRef<{ x: number; y: number; t: number }[]>([]);
 
   // ドラッグ開始
   const handlePointerDown = (
@@ -52,6 +53,7 @@ export default function ScrollCard({
     lastPointer.current = { x: e.clientX, y: e.clientY, time: now };
     startPointer.current = { x: e.clientX, y: e.clientY };
     startState.current = { x: state.x, y: state.y, height: state.height };
+    samples.current = [{ x: e.clientX, y: e.clientY, t: now }];
 
     onUpdateState(id, (prev) => ({
       ...prev,
@@ -101,17 +103,33 @@ export default function ScrollCard({
       }
 
       lastPointer.current = { x: e.clientX, y: e.clientY, time: now };
+      samples.current.push({ x: e.clientX, y: e.clientY, t: now });
+      samples.current = samples.current.filter((sample) => now - sample.t <= 150);
     };
 
-    const handleWindowPointerUp = () => {
-      const isStopped = performance.now() - lastPointer.current.time > 60;
+    const handleWindowPointerUp = (e: PointerEvent) => {
+      const now = performance.now();
+      const isStopped = now - lastPointer.current.time > 150;
+      // 直近約90msの移動から離した瞬間の速度を求める（弾きの慣性）
+      const sample =
+        samples.current.find((s) => now - s.t <= 120) ??
+        samples.current[samples.current.length - 1];
+      const dt = sample ? Math.max(1, now - sample.t) : 1;
+      const releaseVx =
+        isZeroGravity && !isStopped && sample
+          ? Math.max(-25, Math.min(25, ((e.clientX - sample.x) / dt) * 16 * 0.85))
+          : 0;
+      const releaseVy =
+        isZeroGravity && !isStopped && sample
+          ? Math.max(-25, Math.min(25, ((e.clientY - sample.y) / dt) * 16 * 0.85))
+          : 0;
 
       onUpdateState(id, (prev) => ({
         ...prev,
         isDragging: false,
-        vx: isZeroGravity && !isStopped ? prev.vx : 0,
-        vy: isZeroGravity && !isStopped ? prev.vy : 0,
-        vRot: isZeroGravity && !isStopped ? prev.vx * 0.03 : 0,
+        vx: releaseVx,
+        vy: releaseVy,
+        vRot: releaseVx * 0.03,
       }));
 
       setDragMode('none');

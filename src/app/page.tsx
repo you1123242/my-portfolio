@@ -96,6 +96,7 @@ export default function Home() {
     lastX: number;
     lastY: number;
     lastTime: number;
+    samples: { x: number; y: number; t: number }[];
   } | null>(null);
 
   const handleUpdateState = useCallback(
@@ -325,6 +326,7 @@ export default function Home() {
       lastX: e.clientX,
       lastY: e.clientY,
       lastTime: now,
+      samples: [{ x: e.clientX, y: e.clientY, t: now }],
     };
     setProps((prev) =>
       prev.map((p) => (p.id === prop.id ? { ...p, isDragging: true, vx: 0, vy: 0, vRot: 0 } : p))
@@ -345,6 +347,8 @@ export default function Home() {
       drag.lastX = e.clientX;
       drag.lastY = e.clientY;
       drag.lastTime = now;
+      drag.samples.push({ x: e.clientX, y: e.clientY, t: now });
+      drag.samples = drag.samples.filter((sample) => now - sample.t <= 150);
       setProps((prev) =>
         prev.map((p) =>
           p.id === drag.id
@@ -360,21 +364,26 @@ export default function Home() {
       );
     };
 
-    const handleUp = () => {
+    const handleUp = (e: PointerEvent) => {
       const drag = propDrag.current;
       if (!drag) return;
-      const isStopped = performance.now() - drag.lastTime > 60;
+      const now = performance.now();
+      // 直近約90msの移動から離した瞬間の速度を求める（弾きの慣性）
+      const sample =
+        drag.samples.find((s) => now - s.t <= 120) ?? drag.samples[drag.samples.length - 1];
+      const dt = Math.max(1, now - sample.t);
+      const stopped = now - drag.lastTime > 150;
+      const vx = stopped
+        ? 0
+        : Math.max(-25, Math.min(25, ((e.clientX - sample.x) / dt) * 16 * 0.85));
+      const vy = stopped
+        ? 0
+        : Math.max(-25, Math.min(25, ((e.clientY - sample.y) / dt) * 16 * 0.85));
       propDrag.current = null;
       setProps((prev) =>
         prev.map((p) =>
           p.id === drag.id
-            ? {
-                ...p,
-                isDragging: false,
-                vx: isStopped ? 0 : p.vx,
-                vy: isStopped ? 0 : p.vy,
-                vRot: isStopped ? 0 : p.vx * 0.04,
-              }
+            ? { ...p, isDragging: false, vx, vy, vRot: vx * 0.04 }
             : p
         )
       );
