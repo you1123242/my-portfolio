@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import type { Metadata } from 'next';
 
 const worksData: Record<string, {
   title: string;
@@ -62,6 +63,22 @@ const worksData: Record<string, {
     githubUrl: "https://github.com/you1123242/my-portfolio"
   }
 };
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const work = worksData[id];
+  if (!work) {
+    return { title: "作品が見つかりませんでした" };
+  }
+  return {
+    title: work.title,
+    description: work.desc,
+  };
+}
 
 export function generateStaticParams() {
   return Object.keys(worksData).map((id) => ({ id }));
