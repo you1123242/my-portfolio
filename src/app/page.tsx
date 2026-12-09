@@ -119,7 +119,8 @@ export default function Home() {
     let animationFrameId: number;
 
     const updatePhysics = () => {
-      const current = { ...physicsRef.current };
+      setPhysics((prev) => {
+      const current = { ...prev };
       const ids = PROJECTS.map((p) => p.id);
       const containerWidth = containerRef.current?.clientWidth || 800;
 
@@ -194,28 +195,43 @@ export default function Home() {
 
           if (overlapX > 0 && overlapY > 0) {
             const restitution = 0.85;
+            // ドラッグ中のカードは押し戻されず、相手をその分だけ押し出す
+            const aShare = a.isDragging ? 0 : b.isDragging ? 1 : 0.5;
+            const bShare = b.isDragging ? 0 : a.isDragging ? 1 : 0.5;
 
             if (overlapX < overlapY) {
               const sign = dx >= 0 ? 1 : -1;
-              const push = overlapX / 2;
-              if (!a.isDragging) a.x -= sign * push;
-              if (!b.isDragging) b.x += sign * push;
+              a.x -= sign * overlapX * aShare;
+              b.x += sign * overlapX * bShare;
 
               const tempVx = a.vx;
-              if (!a.isDragging) a.vx = (b.isDragging ? -tempVx : b.vx) * restitution;
-              if (!b.isDragging) b.vx = (a.isDragging ? tempVx * 1.2 : tempVx) * restitution;
+              if (!a.isDragging) {
+                a.vx = b.isDragging ? b.vx * restitution : b.vx * restitution;
+              }
+              if (!b.isDragging) {
+                b.vx = a.isDragging ? tempVx : tempVx * restitution;
+              }
             } else {
               const sign = dy >= 0 ? 1 : -1;
-              const push = overlapY / 2;
-              if (!a.isDragging) a.y -= sign * push;
-              if (!b.isDragging) b.y += sign * push;
+              a.y -= sign * overlapY * aShare;
+              b.y += sign * overlapY * bShare;
 
               const tempVy = a.vy;
-              if (!a.isDragging) a.vy = (b.isDragging ? -tempVy : b.vy) * restitution;
-              if (!b.isDragging) b.vy = (a.isDragging ? tempVy * 1.2 : tempVy) * restitution;
+              if (!a.isDragging) {
+                a.vy = b.isDragging ? b.vy : b.vy * restitution;
+              }
+              if (!b.isDragging) {
+                b.vy = a.isDragging ? tempVy : tempVy * restitution;
+              }
 
-              if (!a.isDragging) a.vRot += (Math.random() - 0.5) * 0.4;
-              if (!b.isDragging) b.vRot += (Math.random() - 0.5) * 0.4;
+              if (!a.isDragging && !b.isDragging) {
+                a.vRot += (Math.random() - 0.5) * 0.4;
+                b.vRot += (Math.random() - 0.5) * 0.4;
+              } else if (a.isDragging && !b.isDragging) {
+                b.vRot += a.vx * 0.01;
+              } else if (b.isDragging && !a.isDragging) {
+                a.vRot += b.vx * 0.01;
+              }
             }
 
             current[ids[i]] = a;
@@ -224,7 +240,8 @@ export default function Home() {
         }
       }
 
-      setPhysics(current);
+      return current;
+      });
       animationFrameId = requestAnimationFrame(updatePhysics);
     };
 

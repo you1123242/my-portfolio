@@ -44,6 +44,7 @@ export default function ScrollCard({
     if (mode === 'move' && !isZeroGravity) return;
 
     e.stopPropagation();
+    e.preventDefault();
 
     setDragMode(mode);
     hasDragged.current = false;
