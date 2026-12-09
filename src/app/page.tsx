@@ -53,6 +53,30 @@ const createInitialStates = (): Record<string, ScrollPhysicsState> => {
   return initial;
 };
 
+interface PropState {
+  id: string;
+  emoji: string;
+  label: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rotation: number;
+  vRot: number;
+  size: number;
+  isDragging: boolean;
+}
+
+// 無重力モードで遊べる小物たち
+const PROP_DEFS = [
+  { id: "fan", emoji: "🪭", label: "扇子", side: "left", y: 40, size: 56 },
+  { id: "tea", emoji: "🍵", label: "湯呑み", side: "right", y: 240, size: 52 },
+  { id: "brush", emoji: "🖌️", label: "筆", side: "left", y: 440, size: 52 },
+  { id: "lantern", emoji: "🏮", label: "提灯", side: "right", y: 640, size: 58 },
+  { id: "sakura", emoji: "🌸", label: "桜", side: "left", y: 840, size: 50 },
+  { id: "bell", emoji: "🎐", label: "風鈴", side: "right", y: 1040, size: 54 },
+] as const;
+
 export default function Home() {
   const [isZeroGravity, setIsZeroGravity] = useState<boolean>(false);
   const [physics, setPhysics] = useState<Record<string, ScrollPhysicsState>>(createInitialStates);
@@ -60,6 +84,19 @@ export default function Home() {
   physicsRef.current = physics;
 
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const [props, setProps] = useState<PropState[]>([]);
+  const propsInitialized = useRef(false);
+  const propDrag = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    propX: number;
+    propY: number;
+    lastX: number;
+    lastY: number;
+    lastTime: number;
+  } | null>(null);
 
   const handleUpdateState = useCallback(
     (id: string, updater: (prev: ScrollPhysicsState) => ScrollPhysicsState) => {
@@ -247,6 +284,231 @@ export default function Home() {
     return () => cancelAnimationFrame(animationFrameId);
   }, [isZeroGravity]);
 
+  // 小物をカードの周りに配置する（無重力モードONのときだけ表示）
+  useEffect(() => {
+    if (!isZeroGravity) return;
+    if (!propsInitialized.current) {
+      propsInitialized.current = true;
+      const width = containerRef.current?.clientWidth || 800;
+      const wide = width > 640;
+      setProps(
+        PROP_DEFS.map((def) => ({
+          id: def.id,
+          emoji: def.emoji,
+          label: def.label,
+          x: def.side === "left" ? (wide ? -84 : 4) : wide ? width + 28 : width - def.size - 4,
+          y: def.y,
+          vx: 0,
+          vy: 0,
+          rotation: 0,
+          vRot: 0,
+          size: def.size,
+          isDragging: false,
+        }))
+      );
+    } else {
+      // 再度ONにしたときは勝手に動かないよう速度だけ止める
+      setProps((prev) => prev.map((prop) => ({ ...prop, vx: 0, vy: 0, vRot: 0 })));
+    }
+  }, [isZeroGravity]);
+
+  const handlePropPointerDown = (e: React.PointerEvent, prop: PropState) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const now = performance.now();
+    propDrag.current = {
+      id: prop.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      propX: prop.x,
+      propY: prop.y,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      lastTime: now,
+    };
+    setProps((prev) =>
+      prev.map((p) => (p.id === prop.id ? { ...p, isDragging: true, vx: 0, vy: 0, vRot: 0 } : p))
+    );
+  };
+
+  // 小物のドラッグ（離したときは慣性が残る）
+  useEffect(() => {
+    if (!isZeroGravity) return;
+
+    const handleMove = (e: PointerEvent) => {
+      const drag = propDrag.current;
+      if (!drag) return;
+      const now = performance.now();
+      const dt = Math.max(1, now - drag.lastTime);
+      const vx = Math.max(-25, Math.min(25, ((e.clientX - drag.lastX) / dt) * 16 * 0.85));
+      const vy = Math.max(-25, Math.min(25, ((e.clientY - drag.lastY) / dt) * 16 * 0.85));
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+      drag.lastTime = now;
+      setProps((prev) =>
+        prev.map((p) =>
+          p.id === drag.id
+            ? {
+                ...p,
+                x: drag.propX + (e.clientX - drag.startX),
+                y: drag.propY + (e.clientY - drag.startY),
+                vx,
+                vy,
+              }
+            : p
+        )
+      );
+    };
+
+    const handleUp = () => {
+      const drag = propDrag.current;
+      if (!drag) return;
+      const isStopped = performance.now() - drag.lastTime > 60;
+      propDrag.current = null;
+      setProps((prev) =>
+        prev.map((p) =>
+          p.id === drag.id
+            ? {
+                ...p,
+                isDragging: false,
+                vx: isStopped ? 0 : p.vx,
+                vy: isStopped ? 0 : p.vy,
+                vRot: isStopped ? 0 : p.vx * 0.04,
+              }
+            : p
+        )
+      );
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+  }, [isZeroGravity]);
+
+  // 小物の物理演算（慣性・摩擦・壁とカードと小物同士の衝突）
+  useEffect(() => {
+    if (!isZeroGravity) return;
+
+    let animationFrameId: number;
+
+    const updateProps = () => {
+      setProps((prev) => {
+        if (prev.length === 0) return prev;
+        const width = containerRef.current?.clientWidth || 800;
+        const cards = PROJECTS.map((project, idx) => {
+          const state = physicsRef.current[project.id];
+          const baseY = PROJECTS.slice(0, idx).reduce(
+            (acc, q) => acc + physicsRef.current[q.id].height + 40 + 48,
+            0
+          );
+          return {
+            x: state.x,
+            y: baseY + state.y,
+            w: width,
+            h: state.height + 40,
+            vx: state.vx,
+            vy: state.vy,
+          };
+        });
+        const listHeight = cards.reduce((acc, c) => Math.max(acc, c.y + c.h), 0);
+
+        const next = prev.map((prop) => ({ ...prop }));
+
+        next.forEach((prop) => {
+          if (prop.isDragging) return;
+          prop.x += prop.vx;
+          prop.y += prop.vy;
+          prop.rotation += prop.vRot;
+          prop.vx *= 0.98;
+          prop.vy *= 0.98;
+          prop.vRot *= 0.98;
+          if (Math.hypot(prop.vx, prop.vy) < 0.05) {
+            prop.vx = 0;
+            prop.vy = 0;
+          }
+          if (Math.abs(prop.vRot) < 0.001) prop.vRot = 0;
+
+          // 壁で跳ね返る
+          if (prop.x < -100 && prop.vx < 0) prop.vx = Math.abs(prop.vx) * 0.85;
+          if (prop.x > width + 44 && prop.vx > 0) prop.vx = -Math.abs(prop.vx) * 0.85;
+          if (prop.y < -80 && prop.vy < 0) prop.vy = Math.abs(prop.vy) * 0.85;
+          if (prop.y > listHeight + 40 && prop.vy > 0) prop.vy = -Math.abs(prop.vy) * 0.85;
+
+          // カードにぶつかると押し出されて跳ね返る（カードの速度も伝わる）
+          const r = prop.size / 2;
+          const cx = prop.x + r;
+          const cy = prop.y + r;
+          cards.forEach((card) => {
+            const closestX = Math.max(card.x, Math.min(cx, card.x + card.w));
+            const closestY = Math.max(card.y, Math.min(cy, card.y + card.h));
+            const dx = cx - closestX;
+            const dy = cy - closestY;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < r * r && distSq > 0.01) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              prop.x += nx * (r - dist);
+              prop.y += ny * (r - dist);
+              const relVn = (prop.vx - card.vx) * nx + (prop.vy - card.vy) * ny;
+              if (relVn < 0) {
+                prop.vx -= 1.85 * relVn * nx;
+                prop.vy -= 1.85 * relVn * ny;
+                prop.vRot += (Math.random() - 0.5) * 0.6;
+              }
+            }
+          });
+        });
+
+        // 小物同士の衝突
+        for (let i = 0; i < next.length; i++) {
+          for (let j = i + 1; j < next.length; j++) {
+            const a = next[i];
+            const b = next[j];
+            const ra = a.size / 2;
+            const rb = b.size / 2;
+            const dx = b.x + rb - (a.x + ra);
+            const dy = b.y + rb - (a.y + ra);
+            const dist = Math.hypot(dx, dy);
+            const minDist = ra + rb;
+            if (dist > 0.01 && dist < minDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = minDist - dist;
+              const aShare = a.isDragging ? 0 : b.isDragging ? 1 : 0.5;
+              const bShare = b.isDragging ? 0 : a.isDragging ? 1 : 0.5;
+              a.x -= nx * overlap * aShare;
+              a.y -= ny * overlap * aShare;
+              b.x += nx * overlap * bShare;
+              b.y += ny * overlap * bShare;
+              const relVn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+              if (relVn < 0) {
+                const impulse = -relVn * 0.925;
+                if (!a.isDragging) {
+                  a.vx -= impulse * nx * (b.isDragging ? 2 : 1);
+                  a.vy -= impulse * ny * (b.isDragging ? 2 : 1);
+                }
+                if (!b.isDragging) {
+                  b.vx += impulse * nx * (a.isDragging ? 2 : 1);
+                  b.vy += impulse * ny * (a.isDragging ? 2 : 1);
+                }
+              }
+            }
+          }
+        }
+
+        return next;
+      });
+      animationFrameId = requestAnimationFrame(updateProps);
+    };
+
+    animationFrameId = requestAnimationFrame(updateProps);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [isZeroGravity]);
+
   return (
     <main className="min-h-screen bg-amber-50/40 py-16 px-4 sm:px-8 overflow-x-clip">
       <div ref={containerRef} className="max-w-4xl mx-auto">
@@ -282,7 +544,27 @@ export default function Home() {
             制作実績一覧
           </h2>
 
-          <div className="flex flex-col gap-12 pb-32">
+          <div className="relative flex flex-col gap-12 pb-32">
+            {isZeroGravity &&
+              props.map((prop) => (
+                <div
+                  key={prop.id}
+                  title={`${prop.label}（ドラッグで動かせるよ）`}
+                  onPointerDown={(e) => handlePropPointerDown(e, prop)}
+                  style={{
+                    transform: `translate(${prop.x}px, ${prop.y}px) rotate(${prop.rotation}deg)`,
+                    width: prop.size,
+                    height: prop.size,
+                    fontSize: prop.size * 0.82,
+                    zIndex: prop.isDragging ? 50 : 30,
+                  }}
+                  className={`absolute left-0 top-0 flex items-center justify-center select-none touch-none will-change-transform drop-shadow-md ${
+                    prop.isDragging ? "cursor-grabbing" : "cursor-grab"
+                  }`}
+                >
+                  {prop.emoji}
+                </div>
+              ))}
             {PROJECTS.map((project) => (
               <ScrollCard
                 key={project.id}
